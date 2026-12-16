@@ -1,0 +1,14 @@
+{
+  "name": "footystats-mcp",
+  "version": "1.0.0",
+  "description": "Schlanker MCP-Server (Streamable HTTP) für die FootyStats-API",
+  "type": "module",
+  "main": "server.mjs",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.mjs" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.17.0",
+    "express": "^4.21.0",
+    "zod": "^3.25.0"
+  }
+}

@@ -181,15 +181,19 @@ function buildServer() {
   server.registerTool("fs_team_form", {
     title: "FootyStats: Team-Form der letzten 5/6/10 Spiele",
     description: "Kennzahlen eines Teams über die letzten 5, 6 und 10 Spiele (team_id = heim_id/gast_id aus fs_spiele_tag), je gesamt, heim und auswärts: Spiele, PPG, Tore für/gegen, Tore je Spiel, Über 0,5–4,5 %, Unter %, BTTS %, Zu-Null %, ohne Tor %, xG für/gegen, Halbzeit-Tore und HZ-Über-Quoten, Ecken, Karten, Sieg/Remis/Niederlage %, Formreihe. Für L5/L10-Gegenprobe zu den Hub-Werten.",
-    inputSchema: { team_id: z.number().int().describe("FootyStats-Team-ID") },
+    inputSchema: {
+      team_id: z.number().int().describe("FootyStats-Team-ID"),
+      fenster: z.array(z.union([z.literal(5), z.literal(6), z.literal(10)])).optional().describe("Welche Zeiträume: 5, 6 und/oder 10 letzte Spiele (Standard [5, 10])"),
+      bereich: z.enum(["alle", "gesamt", "heim", "auswaerts"]).optional().describe("Nur gesamt, heim oder auswärts (Standard: alle drei)"),
+    },
     annotations: ro,
-  }, async ({ team_id }) => {
+  }, async ({ team_id, fenster = [5, 10], bereich = "alle" }) => {
     try {
       const j = await fs("lastx", { team_id });
-      const rows = (Array.isArray(j.data) ? j.data : [j.data]).filter(Boolean).map((t) => ({
+      const rows = (Array.isArray(j.data) ? j.data : [j.data]).filter(Boolean).filter((t) => fenster.includes(Number(t.last_x_match_num))).map((t) => ({
         letzte: t.last_x_match_num, art: t.last_x_home_away_or_overall, team: t.name, wettbewerb_id: t.competition_id,
         stand: t.last_updated_match_timestamp ? localTime(t.last_updated_match_timestamp) : undefined,
-        werte: teamStats(t.stats),
+        werte: bereich === "alle" ? teamStats(t.stats) : { [bereich]: teamStats(t.stats)[bereich] },
       }));
       return out({ team_id, form: rows });
     } catch (e) { return fail(e); }
@@ -234,12 +238,20 @@ function buildServer() {
   server.registerTool("fs_ligen", {
     title: "FootyStats: gewählte Ligen und Saison-IDs",
     description: "Die im FootyStats-Konto gewählten Ligen mit Land und Saison-IDs (neueste zuerst). Die Saison-ID ist die wettbewerb_id/season_id der anderen Tools.",
-    inputSchema: { alle: z.boolean().optional().describe("true = alle Ligen von FootyStats, nicht nur die gewählten") },
+    inputSchema: {
+      alle: z.boolean().optional().describe("true = alle Ligen von FootyStats, nicht nur die gewählten"),
+      suche: z.string().optional().describe("Land oder Liganame, z. B. 'Germany' oder 'Cup' (empfohlen bei alle = true)"),
+    },
     annotations: ro,
-  }, async ({ alle }) => {
+  }, async ({ alle, suche }) => {
     try {
-      const j = await fs("league-list", { chosen_leagues_only: alle ? undefined : "true" });
-      const rows = (j.data || []).map((l) => ({
+      let j;
+      try { j = await fs("league-list", alle ? {} : { chosen_leagues_only: "true" }); }
+      catch (e) { if (alle) throw e; return out({ hinweis: "Im FootyStats-Konto sind noch keine Ligen gewählt (oder die Auswahl ist nicht abrufbar). Ligen im FootyStats-Dashboard wählen; bis dahin fs_ligen mit alle = true und suche nutzen.", fehler: String(e.message || e) }); }
+      let liste = j.data || [];
+      if (suche) { const s = suche.toLowerCase(); liste = liste.filter((l) => `${l.name || l.league_name} ${l.country}`.toLowerCase().includes(s)); }
+      if (alle && !suche && liste.length > 150) return out({ hinweis: `${liste.length} Ligen – bitte mit suche eingrenzen (Land oder Liganame).` });
+      const rows = liste.map((l) => ({
         liga: l.name || l.league_name, land: l.country,
         saisons: (l.season || []).slice().sort((a, b) => Number(b.year) - Number(a.year)).slice(0, 2).map((s) => ({ id: s.id, jahr: s.year })),
       }));

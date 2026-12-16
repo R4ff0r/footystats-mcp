@@ -41,6 +41,7 @@ async function fs(endpoint, params = {}) {
 // ---------- Hilfsfunktionen ----------
 const num = (v) => (v === undefined || v === null || v === "" || v === -1 || v === "-1" ? null : Number(v));
 const r2 = (v) => { const n = num(v); return n === null || Number.isNaN(n) ? null : Math.round(n * 100) / 100; };
+const odd = (v) => { const n = r2(v); return n !== null && n > 1 ? n : null; };
 const clean = (o) => {
   if (Array.isArray(o)) return o.map(clean);
   if (o && typeof o === "object") {
@@ -89,10 +90,10 @@ function matchCore(m) {
       ecken_schnitt: num(m.corners_potential), ecken_ueber95: num(m.corners_o95_potential), karten_schnitt: num(m.cards_potential), tore_schnitt: num(m.avg_potential),
     },
     quoten: {
-      sieg_heim: r2(m.odds_ft_1), remis: r2(m.odds_ft_x ?? m.odds_ft_X), sieg_gast: r2(m.odds_ft_2),
-      ueber15: r2(m.odds_ft_over15), ueber25: r2(m.odds_ft_over25), ueber35: r2(m.odds_ft_over35), unter25: r2(m.odds_ft_under25), unter35: r2(m.odds_ft_under35),
-      btts_ja: r2(m.odds_btts_yes), btts_nein: r2(m.odds_btts_no), dnb_heim: r2(m.odds_dnb_1), dnb_gast: r2(m.odds_dnb_2),
-      dc_1x: r2(m.odds_doublechance_1x), dc_x2: r2(m.odds_doublechance_x2), hz1_ueber05: r2(m.odds_1st_half_over05), hz1_ueber15: r2(m.odds_1st_half_over15),
+      sieg_heim: odd(m.odds_ft_1), remis: odd(m.odds_ft_x ?? m.odds_ft_X), sieg_gast: odd(m.odds_ft_2),
+      ueber15: odd(m.odds_ft_over15), ueber25: odd(m.odds_ft_over25), ueber35: odd(m.odds_ft_over35), unter25: odd(m.odds_ft_under25), unter35: odd(m.odds_ft_under35),
+      btts_ja: odd(m.odds_btts_yes), btts_nein: odd(m.odds_btts_no), dnb_heim: odd(m.odds_dnb_1), dnb_gast: odd(m.odds_dnb_2),
+      dc_1x: odd(m.odds_doublechance_1x), dc_x2: odd(m.odds_doublechance_x2), hz1_ueber05: odd(m.odds_1st_half_over05), hz1_ueber15: odd(m.odds_1st_half_over15),
     },
     spiele_min: num(m.matches_completed_minimum),
     link: m.match_url ? `https://footystats.org${m.match_url}` : undefined,
